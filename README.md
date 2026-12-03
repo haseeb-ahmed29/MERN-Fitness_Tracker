@@ -22,7 +22,11 @@ Browser mein http://localhost:5173 kholein. Existing backend/.env ho to copy ste
 | User accounts aur records | Existing MongoDB URI reuse karein. Free Atlas cluster ke liye [Atlas free cluster guide](https://www.mongodb.com/docs/atlas/tutorial/deploy-free-tier-cluster/) dekhein. Database user banayein aur deployment IP allow karein. URI ko MONGODB_URI mein rakhein. Account-deletion transactions ke liye replica set chahiye. |
 | Profile images (optional) | Existing Cloudinary settings reuse karein ya [Cloudinary free plan](https://cloudinary.com/pricing) se cloud name, API key aur secret backend/.env mein copy karein. |
 
-OpenAI aur MuscleWiki keys is version mein use nahi hoti. Aapke uploaded ZIP mein private credentials the. Updated ZIP mein sirf examples hain. Agar uploaded ZIP aapne kisi aur ko diya hai to shared credentials replace karein.
+OpenAI integration is available when `OPENAI_API_KEY` is configured. MuscleWiki credentials are not used by this version; the exercise catalogue uses the bundled wger data. Aapke uploaded ZIP mein private credentials the. Updated ZIP mein sirf examples hain. Agar uploaded ZIP aapne kisi aur ko diya hai to shared credentials replace karein.
+
+## Vercel deployment
+
+Production project setup and environment variables: see [docs/VERCEL.md](docs/VERCEL.md).
 
 ## Backend environment
 

@@ -10,8 +10,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import mongoose from 'mongoose';
+import { timingSafeEqual } from 'node:crypto';
 import { createEmailService } from './services/email.js';
 import { createMediaService } from './services/cloudinary.js';
+import { runReminders } from './services/reminders.js';
 import { csrfProtection, isOriginAllowed, requireAuth } from './middleware/auth.js';
 import { errorHandler } from './middleware/error.js';
 import authRoutes from './routes/authRoutes.js';
@@ -80,6 +82,25 @@ export function createApp(config, overrides = {}) {
       .status(mongoose.connection.readyState === 1 ? 200 : 503)
       .json({ status: mongoose.connection.readyState === 1 ? 'ok' : 'unavailable' })
   );
+  app.get('/api/cron/reminders', async (req, res, next) => {
+    const secret = process.env.CRON_SECRET || '';
+    const provided = req.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+    const expectedBytes = Buffer.from(secret);
+    const providedBytes = Buffer.from(provided);
+    if (!expectedBytes.length) return res.status(503).json({ message: 'Cron is not configured.' });
+    if (
+      expectedBytes.length !== providedBytes.length ||
+      !timingSafeEqual(expectedBytes, providedBytes)
+    ) {
+      return res.status(401).json({ message: 'Unauthorized.' });
+    }
+    try {
+      await runReminders(email, new Date(), config.clientUrl);
+      return res.json({ status: 'ok' });
+    } catch (error) {
+      return next(error);
+    }
+  });
   app.use(
     '/api',
     session({

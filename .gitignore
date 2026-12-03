@@ -1,4 +1,5 @@
 node_modules/
+build/
 frontend/dist/
 .env
 .env.*
@@ -14,5 +15,10 @@ backend/data/administrator.json
 .vercel/
 coverage/
 backups/
+logs/
 *.log
+*.tmp
+*.temp
+*.swp
+.DS_Store
 .test-cache/

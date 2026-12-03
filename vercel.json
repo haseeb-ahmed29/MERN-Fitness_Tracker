@@ -9,6 +9,12 @@
       "includeFiles": "backend/data/training.json"
     }
   },
+  "crons": [
+    {
+      "path": "/api/cron/reminders",
+      "schedule": "* * * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/((?!api/).*)",
