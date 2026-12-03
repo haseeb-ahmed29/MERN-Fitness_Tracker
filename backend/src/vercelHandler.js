@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import express from 'express';
 import { getConfig } from './config/env.js';
 import { connectDatabase } from './config/database.js';
 import { ensureAdministrator } from './services/accountAccess.js';
@@ -23,18 +24,18 @@ async function getApp() {
   return readyPromise;
 }
 
-export default async function handler(req, res) {
-  try {
-    const app = await getApp();
-    return app(req, res);
-  } catch (error) {
-    console.error('Vercel API initialization failed:', error?.message || error);
-    res.statusCode = 500;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(
-      JSON.stringify({
+const app = express();
+
+app.use((req, res, next) => {
+  getApp()
+    .then((corexApp) => corexApp(req, res, next))
+    .catch((error) => {
+      console.error('Vercel API initialization failed:', error?.message || error);
+      if (res.headersSent) return next(error);
+      return res.status(500).json({
         message: 'Server configuration or database connection failed.'
-      })
-    );
-  }
-}
+      });
+    });
+});
+
+export default app;

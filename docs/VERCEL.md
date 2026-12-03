@@ -1,12 +1,12 @@
 # Deploy CoreX on Vercel
 
-CoreX is configured as one Vercel project rooted at the repository root. This keeps the React app and `/api` functions on the same origin, which lets the existing session cookie and CSRF flow work without cross-site cookie settings.
+CoreX uses Vercel Services in one project: an Express backend rooted at `backend/` and a Vite frontend rooted at `frontend/`. They share one deployment domain. This keeps the API and React app on the same origin, preserving the existing session cookie and CSRF flow without cross-site cookie settings.
 
 ## Vercel project settings
 
 - Import `https://github.com/haseeb-ahmed29/MERN-Fitness_Tracker`.
-- Set **Root Directory** to `./` and keep **Include source files outside the Root Directory** enabled if that option is shown.
-- Use the repository's `vercel.json` settings: build command `npm run build`, output directory `frontend/dist`, and the Vite SPA fallback rewrite.
+- Set the Vercel framework preset to **Services** and keep the project root at `./`.
+- The root `vercel.json` builds the backend service with `backend/src/vercelHandler.js`, builds the frontend with `npm run build` into `frontend/dist`, sends `/api/*` to Express, and sends other routes to the Vite SPA fallback.
 - Deploy the production branch after adding the environment variables below. Vercel registers the reminder cron from `vercel.json` on production deployments.
 
 ## Environment variables
