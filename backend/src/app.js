@@ -83,11 +83,13 @@ export function createApp(config, overrides = {}) {
       .json({ status: mongoose.connection.readyState === 1 ? 'ok' : 'unavailable' })
   );
   app.get('/api/cron/reminders', async (req, res, next) => {
-    const secret = process.env.CRON_SECRET || '';
-    const provided = req.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+    const secret = (process.env.CRON_SECRET || '').trim();
+    const authorization = req.get('authorization') || '';
+    const provided = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || '';
     const expectedBytes = Buffer.from(secret);
     const providedBytes = Buffer.from(provided);
-    if (!expectedBytes.length) return res.status(503).json({ message: 'Cron is not configured.' });
+    if (expectedBytes.length < 32)
+      return res.status(503).json({ message: 'Cron is not configured.' });
     if (
       expectedBytes.length !== providedBytes.length ||
       !timingSafeEqual(expectedBytes, providedBytes)

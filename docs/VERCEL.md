@@ -7,7 +7,7 @@ CoreX uses Vercel Services in one project: an Express backend rooted at `backend
 - Import `https://github.com/haseeb-ahmed29/MERN-Fitness_Tracker`.
 - Set the Vercel framework preset to **Services** and keep the project root at `./`.
 - The root `vercel.json` builds the backend service with `backend/src/vercelHandler.js`, builds the frontend with `npm run build` into `frontend/dist`, sends `/api/*` to Express, and sends other routes to the Vite SPA fallback.
-- Deploy the production branch after adding the environment variables below. Vercel registers the reminder cron from `vercel.json` on production deployments.
+- Deploy the production branch after adding the environment variables below. Reminder scheduling is handled by cron-job.org because the Vercel Hobby project does not use Vercel Cron.
 
 ## Environment variables
 
@@ -38,7 +38,26 @@ The project uses the bundled wger training catalogue; it does not read a `MUSCLE
 
 ## Reminders and runtime notes
 
-Vercel functions do not keep the `backend/src/server.js` interval worker alive. The configured production cron calls `/api/cron/reminders` once per minute. Set `CRON_SECRET`; requests fail closed when it is missing or does not match. The reminder service uses atomic database claims so overlapping invocations do not send a reminder twice. Configure SMTP too if reminder emails are wanted. Cron timing and delivery should be checked in Vercel after deployment.
+Vercel functions do not keep the `backend/src/server.js` interval worker alive. Configure an external scheduler to call the protected API endpoint instead:
+
+1. In the Vercel project's **Production** environment variables, set `CRON_SECRET` to a unique random value of at least 32 characters, then redeploy so the function receives it.
+2. In [cron-job.org](https://cron-job.org/), create a cron job with this URL, replacing the hostname with the production domain assigned to your Vercel Services project:
+
+   `https://<your-production-domain>/api/cron/reminders`
+
+   For example, if the production domain is `corex.vercel.app`, use `https://corex.vercel.app/api/cron/reminders`.
+
+3. Set the request method to **GET**. Add a custom HTTP header:
+
+   - Name: `Authorization`
+   - Value: `Bearer <the exact CRON_SECRET value configured in Vercel>`
+
+   Leave the request body empty. Keep the secret in the scheduler's protected header settings; do not put it in the URL or commit it to Git.
+4. Set the schedule to **Every minute** (60 executions per hour), then save and test the job. A valid request returns HTTP 200 with `{"status":"ok"}`. A missing/too-short Vercel secret returns 503; a missing `Bearer` prefix or incorrect token returns 401.
+
+The endpoint requires the `Authorization: Bearer …` header and compares the secret in constant time. It runs the existing reminder service, which keeps each user's timezone rules. Atomic MongoDB claims on `lastSentDate` and `reminderSentAt`, plus an atomic retry lease, make repeated or overlapping scheduler requests idempotent and prevent duplicate email attempts caused by scheduler retries. Configure SMTP if reminder email is wanted. cron-job.org supports custom headers and a once-per-minute schedule ([FAQ](https://cron-job.org/en/faq/)); check its execution history and Vercel logs after setup.
+
+SMTP itself cannot guarantee exactly-once delivery if a provider accepts an email but the connection fails before the application receives confirmation. The database claims prevent duplicate work from repeated scheduler calls; they cannot reverse that ambiguous provider outcome.
 
 `GET /api/health` reports whether the API function can reach MongoDB. It does not validate credentials for optional integrations. Test registration, sessions, uploads, AI, and real email delivery against the user's own service accounts after configuration; no live account checks are implied by this guide.
 
