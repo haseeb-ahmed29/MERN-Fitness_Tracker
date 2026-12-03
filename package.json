@@ -1,0 +1,28 @@
+{
+  "name": "corex-academy-project",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB -c yellow,cyan \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w frontend",
+    "start": "npm start -w backend",
+    "test": "npm test -w backend",
+    "check": "npm run check -w backend && npm run build",
+    "seed": "npm run seed -w backend",
+    "admin:recover": "node backend/scripts/recover-admin.js",
+    "backup": "npm run backup -w backend",
+    "test:unit": "npm run test:unit -w backend",
+    "test:contracts": "npm run test:contracts -w backend",
+    "test:integration": "npm run test:integration -w backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

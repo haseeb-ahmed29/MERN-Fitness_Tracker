@@ -1,0 +1,14 @@
+node_modules
+.git
+.env
+.env.*
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+credentials.md
+backend/data/administrator.json
+backups
+coverage
+*.log
+.test-cache

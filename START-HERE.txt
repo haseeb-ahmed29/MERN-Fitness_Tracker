@@ -1,0 +1,23 @@
+CoreX - Fit Zone | MERN academy project
+
+1. ZIP extract karke CoreX folder VS Code mein open karein.
+2. Node.js 24 LTS install hona chahiye.
+3. CoreX root terminal mein: npm install
+4. backend/.env mein apna MongoDB Atlas URL aur SESSION_SECRET add karein.
+5. Profile photos ke liye Cloudinary ki 3 values; email features ke liye SMTP values fill karein.
+6. Terminal mein: npm run dev
+7. Browser: http://localhost:5173
+
+Mukammal step-by-step setup: README.md
+Folder aur code explanation: docs/ARCHITECTURE.md
+User guide: docs/USER_GUIDE.md
+Actual verification aur remaining cloud checks: docs/TESTING.md
+Academy presentation: docs/DEMO_WALKTHROUGH.md
+UI screenshots aur short preview video: docs/previews/
+
+Har account ka fitness data private hai. Community optional hai aur default off hai.
+Logo replace karne ke liye frontend/src/assets/brand/corex-logo.png use karein.
+
+Build + 28 unit/service/HTTP-contract checks passed.
+Real MongoDB integration suite is included but was blocked in the build environment.
+Apne Atlas, Cloudinary aur SMTP credentials ke saath live checks zaroor complete karein.

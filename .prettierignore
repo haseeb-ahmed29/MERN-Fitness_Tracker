@@ -1,0 +1,5 @@
+node_modules/
+frontend/dist/
+backend/backups/
+package-lock.json
+docs/previews/
