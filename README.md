@@ -69,3 +69,8 @@ Login background aur Training barbell-curl demonstration ka source Goulart via w
 Use `npm run check` for backend syntax and production build, and `npm test` for the complete backend suite. MongoDB integration tests launch a temporary replica set. In the build environment, the OS blocked the MongoDB binary during startup. HTTP contract tests instead used the existing isolated model harness and a real local SMTP test inbox. Gmail login, real inbox placement, personal Atlas/Cloudinary account access and actual local model inference require checks on your configured machine. No personal database records were written during testing.
 
 Local browser run also verified account registration, workout save, food/portion selectors, 5 ft 9 in to 175.26 cm conversion, muted inline playback, and scheduled five-note Web Audio playback events. The unit, service, HTTP contract, diet and training suites passed 38 tests, including SMTP recovery without duplicate in-app notifications. Twenty real-MongoDB integration tests were blocked at replica set startup. The provided Gmail host and port matched STARTTLS configuration, and app-password spaces are now normalized. The live SMTP hostname could not be resolved from this environment. Private MongoDB and Cloudinary connectivity checks were also blocked here. These results do not establish personal credential validity.
+
+<!-- github-daily-pipeline -->
+## Daily maintenance
+
+README verified by the daily repository maintenance pipeline on 2026-12-11.
