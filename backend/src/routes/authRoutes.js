@@ -2,7 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { authController } from '../controllers/authController.js';
 import { validate } from '../middleware/validate.js';
-import { registerSchema, loginSchema, emailSchema, resetSchema } from '../validators/index.js';
+import { registerSchema, loginSchema, emailSchema, resetSchema, setupAccountSchema } from '../validators/index.js';
 export default function authRoutes(deps) {
   const router = Router();
   const controller = authController(deps);
@@ -26,5 +26,7 @@ export default function authRoutes(deps) {
   router.post('/logout', controller.logout);
   router.post('/forgot-password', emailLimited, validate(emailSchema), controller.forgot);
   router.post('/reset-password', limited, validate(resetSchema), controller.reset);
+  router.get('/setup-account', limited, controller.verifySetupToken);
+  router.post('/setup-account', limited, validate(setupAccountSchema), controller.setupAccount);
   return router;
 }

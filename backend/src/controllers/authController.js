@@ -3,7 +3,8 @@ import AuthToken from '../models/AuthToken.js';
 import { ApiError } from '../utils/errors.js';
 import { hashPassword, verifyPassword, randomToken, tokenHash } from '../utils/password.js';
 import { isOriginAllowed } from '../middleware/auth.js';
-import { passwordResetEmail } from '../services/emailTemplates.js';
+import { accountSetupEmail, passwordResetEmail } from '../services/emailTemplates.js';
+import { issueTemporaryPassword } from '../services/accountAccess.js';
 
 export function publicUser(user) {
   const data = user.toObject ? user.toObject() : { ...user };
@@ -70,13 +71,122 @@ export function authController({ config, email }) {
       });
     },
     register: async (req, res) => {
+      email.requireConfigured();
       const { name, username, email: address } = req.body;
-      await User.create({
-        name, username, email: address, consentAt: new Date(),
-        accessStatus: 'pending', passwordHash: 'pending',
-        permissions: { reports: false, community: false }
+      const { fields } = await issueTemporaryPassword();
+      let user;
+      try {
+        user = await User.create({
+          name,
+          username,
+          email: address,
+          ...fields,
+          consentAt: new Date(),
+          role: 'user',
+          accessStatus: 'active',
+          permissions: { reports: true, community: true }
+        });
+        const token = await issueToken(user, 'setup');
+        const requestOrigin = req.headers.origin;
+        const appUrl =
+          requestOrigin && isOriginAllowed(requestOrigin, config.clientUrl, config.nodeEnv, config.port)
+            ? requestOrigin
+            : config.clientUrl;
+        const setupMail = accountSetupEmail({
+          name: user.name,
+          username: user.username,
+          setupUrl: appUrl + '/set-password?token=' + token,
+          expiresHours: 24
+        });
+        await email.send(user.email, setupMail.subject, setupMail);
+      } catch (error) {
+        if (user) {
+          await AuthToken.deleteMany({ userId: user._id, purpose: 'setup' }).catch(() => {});
+          await User.deleteOne({ _id: user._id }).catch(() => {});
+        }
+        if (error?.code === 11000 || error instanceof ApiError) throw error;
+        console.error('Registration setup email could not be delivered:', error?.message || error);
+        throw new ApiError(502, 'We could not send your access email right now. Please try again in a moment.');
+      }
+      res.status(201).json({
+        message: 'Registration successful',
+        email: user.email,
+        detail: 'Check your email for your login access link to set your password.'
       });
-      res.status(202).json({ message: 'Request received. Your administrator will provide a one-time password after approval.' });
+    },
+    verifySetupToken: async (req, res) => {
+      const rawToken = String(req.query.token || '');
+      if (!/^[a-f0-9]{64}$/.test(rawToken))
+        throw new ApiError(400, 'This setup link is invalid or incomplete.');
+      const record = await AuthToken.findOne({
+        digest: tokenHash(rawToken),
+        purpose: 'setup',
+        expiresAt: { $gt: new Date() }
+      });
+      if (!record)
+        throw new ApiError(400, 'This setup link is invalid or expired.');
+      const user = await User.findOne({
+        _id: record.userId,
+        sessionVersion: record.sessionVersion,
+        accessStatus: 'active'
+      });
+      if (!user) throw new ApiError(400, 'This setup link is no longer valid.');
+      res.json({ name: user.name, username: user.username, email: user.email });
+    },
+    setupAccount: async (req, res) => {
+      const { token: rawToken, password, username, email: newEmail } = req.body;
+      const digest = tokenHash(rawToken);
+      const tokenRecord = await AuthToken.findOne({
+        digest,
+        purpose: 'setup',
+        expiresAt: { $gt: new Date() }
+      });
+      if (!tokenRecord)
+        throw new ApiError(400, 'This setup link is invalid or expired.');
+      const user = await User.findOne({
+        _id: tokenRecord.userId,
+        sessionVersion: tokenRecord.sessionVersion,
+        accessStatus: 'active'
+      });
+      if (!user) throw new ApiError(400, 'This setup link is no longer valid.');
+      if (username && username !== user.username) {
+        const taken = await User.exists({ username, _id: { $ne: user._id } });
+        if (taken) throw new ApiError(409, 'That username is already in use. Choose a different one.');
+      }
+      if (newEmail && newEmail !== user.email) {
+        const taken = await User.exists({ email: newEmail, _id: { $ne: user._id } });
+        if (taken) throw new ApiError(409, 'That email address is already in use. Choose a different one.');
+      }
+      const consumed = await AuthToken.findOneAndDelete({
+        _id: tokenRecord._id,
+        digest,
+        expiresAt: { $gt: new Date() }
+      });
+      if (!consumed)
+        throw new ApiError(400, 'This setup link has already been used or expired.');
+      const passwordHash = await hashPassword(password);
+      const updated = await User.findOneAndUpdate(
+        { _id: user._id, sessionVersion: tokenRecord.sessionVersion, accessStatus: 'active' },
+        {
+          $set: {
+            passwordHash,
+            mustChangePassword: false,
+            temporaryUsed: false,
+            ...(username ? { username } : {}),
+            ...(newEmail ? { email: newEmail } : {})
+          },
+          $unset: { temporaryExpiresAt: '' },
+          $inc: { sessionVersion: 1 }
+        },
+        { new: true }
+      );
+      if (!updated) throw new ApiError(400, 'This setup link is no longer valid.');
+      await signInSession(req, updated);
+      res.json({
+        user: publicUser(updated),
+        csrfToken: req.session.csrfToken,
+        message: 'Account setup complete. Welcome to CoreX!'
+      });
     },
     login: async (req, res) => {
       const identifier = req.body.identifier.trim().toLowerCase();

@@ -963,6 +963,30 @@ textarea::placeholder {
   border-radius: 7px;
   color: var(--muted);
   padding: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.field-error {
+  color: var(--danger);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.auth-glass-card .field small.field-error {
+  color: #ffb8bf;
+}
+.auth-success-box {
+  display: grid;
+  gap: 6px;
+}
+.auth-success-box strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+.auth-success-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
 }
 .password-toggle:hover {
   color: var(--ink);

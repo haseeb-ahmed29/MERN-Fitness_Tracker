@@ -11,8 +11,14 @@ export const date = z
     const parsed = new Date(value + 'T12:00:00Z');
     return !isNaN(parsed) && parsed.toISOString().slice(0, 10) === value;
   }, 'Use a valid date.');
+export const nameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Enter your full name.')
+  .max(80)
+  .regex(/^[A-Za-z]+(?:\s+[A-Za-z]+)*$/, 'Name can only contain letters and spaces (no numbers).');
 export const registerSchema = z.object({
-  name: text(80),
+  name: nameSchema,
   username: z
     .string()
     .trim()
@@ -28,6 +34,26 @@ export const loginSchema = z.object({
 });
 export const emailSchema = z.object({ email: z.email().trim().toLowerCase().max(254) });
 export const resetSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/), password });
+export const setupAccountSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/),
+  password,
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9_.]{3,30}$/, 'Username must be 3–30 letters, numbers, dots or underscores.')
+    .or(z.literal(''))
+    .transform((value) => value || undefined)
+    .optional(),
+  email: z
+    .email()
+    .trim()
+    .toLowerCase()
+    .max(254)
+    .or(z.literal(''))
+    .transform((value) => value || undefined)
+    .optional()
+});
 export const profileSchema = registerSchema
   .pick({ name: true, username: true, email: true })
   .extend({ currentPassword: z.string().max(128).optional(), discoverable: z.boolean() });

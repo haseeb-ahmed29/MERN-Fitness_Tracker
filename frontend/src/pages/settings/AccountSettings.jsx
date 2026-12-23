@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../lib/api';
+import { NAME_PATTERN, NAME_REGEX, NAME_TITLE, sanitizeName } from '../../lib/format';
 import { Button, Field, Check, Badge, ErrorMessage } from '../../components/UI';
 import Modal from '../../components/Modal';
 export default function AccountSettings() {
@@ -18,6 +19,7 @@ export default function AccountSettings() {
     }),
     [busy, setBusy] = useState(''),
     [error, setError] = useState(''),
+    [nameError, setNameError] = useState(''),
     [deleting, setDeleting] = useState(false),
     [avatarBroken, setAvatarBroken] = useState(false);
   useEffect(() => {
@@ -36,10 +38,15 @@ export default function AccountSettings() {
   const emailChanged = form.email.trim().toLowerCase() !== user.email;
   async function profile(e) {
     e.preventDefault();
+    const cleanedName = form.name.trim().replace(/\s+/g, ' ');
+    if (!NAME_REGEX.test(cleanedName)) {
+      setNameError(NAME_TITLE);
+      return;
+    }
     setBusy('profile');
     setError('');
     try {
-      const data = await api('/users/me', { method: 'PATCH', body: form });
+      const data = await api('/users/me', { method: 'PATCH', body: { ...form, name: cleanedName } });
       setUser(data.user);
       set('currentPassword', '');
       toast(data.message);
@@ -181,8 +188,16 @@ export default function AccountSettings() {
               required
               maxLength={80}
               autoComplete="name"
+              pattern={NAME_PATTERN}
+              title={NAME_TITLE}
+              error={nameError}
               value={form.name}
-              onChange={(e) => set('name', e.target.value)}
+              onChange={(e) => {
+                const raw = e.target.value;
+                const cleaned = sanitizeName(raw);
+                setNameError(raw !== cleaned ? NAME_TITLE : '');
+                set('name', cleaned);
+              }}
             />
             <Field
               label="Username"

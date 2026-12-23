@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
+import { NAME_PATTERN, NAME_REGEX, NAME_TITLE, sanitizeName } from '../lib/format';
 import { Button, Field, Check, ErrorMessage } from '../components/UI';
 
 function Intro({ title, children }) {
@@ -121,25 +122,65 @@ export function Register({ onSwitchView, onBackHome }) {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
+  const [name, setName] = useState('');
+  const [nameError, setNameError] = useState('');
+  const [registered, setRegistered] = useState(null);
   if (user) return <Navigate to="/" replace />;
+  function handleNameChange(event) {
+    const raw = event.target.value;
+    const cleaned = sanitizeName(raw);
+    if (raw !== cleaned) setNameError('Only letters and spaces are allowed (no numbers).');
+    else setNameError('');
+    setName(cleaned);
+  }
   async function submit(event) {
     event.preventDefault();
-    const body = Object.fromEntries(new FormData(event.currentTarget));
+    const formData = new FormData(event.currentTarget);
+    const body = Object.fromEntries(formData);
+    const cleanedName = name.trim().replace(/\s+/g, ' ');
+    if (!NAME_REGEX.test(cleanedName)) {
+      setNameError(NAME_TITLE);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
-      const data = await api('/auth/register', { method: 'POST', body: { ...body, consent: body.consent === 'on' } });
-      setMessage(data.message);
+      const data = await api('/auth/register', {
+        method: 'POST',
+        body: { ...body, name: cleanedName, consent: body.consent === 'on' }
+      });
+      setRegistered({ email: data.email || body.email, message: data.message, detail: data.detail });
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
   return (
     <>
-      <Intro title="Request access">Your administrator reviews new member requests.</Intro>
-      {message ? <p className="alert success" role="status">{message}</p> : <form onSubmit={submit} className="form-stack">
+      <Intro title={registered ? 'Registration successful' : 'Create your account'}>
+        {registered
+          ? 'Check your email to activate your login access.'
+          : 'Enter your details and we will email your login access link.'}
+      </Intro>
+      {registered ? (
+        <div className="alert success auth-success-box" role="status">
+          <strong>Registration successful</strong>
+          <p className="auth-success-sub">
+            Check your email ({registered.email}). Click the link we sent to set your password and sign in.
+          </p>
+        </div>
+      ) : <form onSubmit={submit} className="form-stack">
         <div className="form-grid">
-          <Field label="Full name" name="name" autoComplete="name" required maxLength={80} />
+          <Field
+            label="Full name"
+            name="name"
+            autoComplete="name"
+            value={name}
+            onChange={handleNameChange}
+            pattern={NAME_PATTERN}
+            title={NAME_TITLE}
+            error={nameError}
+            required
+            maxLength={80}
+          />
           <Field
             label="Username"
             name="username"
@@ -167,7 +208,7 @@ export function Register({ onSwitchView, onBackHome }) {
         </Check>
         <ErrorMessage message={error} />
         <Button type="submit" busy={busy} className="full auth-submit-btn">
-          Request access
+          Register
         </Button>
       </form>}
       <p className="auth-switch">
@@ -319,6 +360,149 @@ export function ResetPassword({ onBackHome }) {
           <ErrorMessage message={error} />
           <Button busy={busy} type="submit" className="full auth-submit-btn">
             Update password
+          </Button>
+        </form>
+      )}
+      <p className="auth-switch">
+        <Link to="/login">Back to sign in</Link>
+      </p>
+      <div className="auth-back-row">
+        <BackHomeAction onBackHome={onBackHome} />
+      </div>
+    </>
+  );
+}
+
+export function SetPassword({ onBackHome }) {
+  const [params] = useSearchParams();
+  const token = params.get('token') || '';
+  const { setUser } = useAuth();
+  const navigate = useNavigate();
+  const [checking, setChecking] = useState(Boolean(token));
+  const [account, setAccount] = useState(null);
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!token) {
+      setChecking(false);
+      return;
+    }
+    let active = true;
+    setChecking(true);
+    setError('');
+    api('/auth/setup-account?token=' + encodeURIComponent(token))
+      .then((data) => {
+        if (!active) return;
+        setAccount(data);
+        setUsername(data.username || '');
+        setEmail(data.email || '');
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err.message);
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  async function submit(event) {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    if (values.password !== values.confirmPassword) return setError('Passwords do not match.');
+    setBusy(true);
+    setError('');
+    try {
+      const payload = { token, password: values.password };
+      const trimmedUsername = username.trim().toLowerCase();
+      const trimmedEmail = email.trim().toLowerCase();
+      if (trimmedUsername) payload.username = trimmedUsername;
+      if (trimmedEmail) payload.email = trimmedEmail;
+      const data = await api('/auth/setup-account', {
+        method: 'POST',
+        body: payload
+      });
+      setUser(data.user);
+      navigate('/', { replace: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Intro title="Set your password">
+        {account
+          ? 'Welcome, ' + account.name + '. Set your password to access your workspace.'
+          : 'Complete your account setup to sign in.'}
+      </Intro>
+      {!token ? (
+        <div className="alert danger" role="alert">
+          This account setup link is incomplete or invalid.{' '}
+          <Link to="/register">Register again</Link>.
+        </div>
+      ) : checking ? (
+        <p className="muted" role="status">Verifying your link…</p>
+      ) : !account ? (
+        <div className="alert danger" role="alert">
+          {error || 'This setup link is invalid or expired.'}{' '}
+          <Link to="/login">Go to sign in</Link>.
+        </div>
+      ) : (
+        <form className="form-stack" onSubmit={submit}>
+          <Field
+            label="New password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            minLength={10}
+            maxLength={128}
+            hint="At least 10 characters"
+            required
+          />
+          <Field
+            label="Confirm password"
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            minLength={10}
+            maxLength={128}
+            required
+          />
+          <Field
+            label="Username (optional)"
+            name="username"
+            autoComplete="username"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            pattern="[a-zA-Z0-9_.]{3,30}"
+            title="3–30 letters, numbers, dots or underscores"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+          <Field
+            label="Email address (optional)"
+            type="email"
+            name="email"
+            autoComplete="email"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <ErrorMessage message={error} />
+          <Button busy={busy} type="submit" className="full auth-submit-btn">
+            Save password &amp; sign in
           </Button>
         </form>
       )}

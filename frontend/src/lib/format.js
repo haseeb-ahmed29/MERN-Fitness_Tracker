@@ -81,3 +81,9 @@ export const metricLabels = {
   runTime: 'Run time',
   lift: 'Personal lift'
 };
+export const NAME_REGEX = /^[A-Za-z]+(?:\s+[A-Za-z]+)*$/;
+export const NAME_PATTERN = ' *[A-Za-z]+( +[A-Za-z]+)* *';
+export const NAME_TITLE = 'Only letters and spaces are allowed (no numbers).';
+export function sanitizeName(value) {
+  return String(value ?? '').replace(/[^A-Za-z ]/g, '');
+}

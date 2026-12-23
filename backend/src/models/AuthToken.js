@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 const schema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  purpose: { type: String, enum: ['reset', 'verify'], required: true },
+  purpose: { type: String, enum: ['reset', 'verify', 'setup'], required: true },
   digest: { type: String, required: true, unique: true },
   expiresAt: { type: Date, required: true },
   sessionVersion: Number,

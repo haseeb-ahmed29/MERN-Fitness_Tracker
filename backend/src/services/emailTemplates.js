@@ -167,6 +167,40 @@ export function welcomeEmail({ name, appUrl }) {
   return { subject, text, html };
 }
 
+export function accountSetupEmail({ name, username, setupUrl, expiresHours = 24 }) {
+  const subject = 'Welcome to CoreX — Set your password';
+  const text =
+    'Hi ' +
+    (name || 'there') +
+    ',\n\nYour registration on CoreX is successful! Click the link below within ' +
+    expiresHours +
+    ' hours to set your password and activate your login access:\n\n' +
+    setupUrl +
+    '\n\nUsername: ' +
+    (username || '') +
+    '\nYou can also update your username or email (optional) on that page.\n\nIf you did not register this account, you can ignore this email.';
+  const html = renderEmailLayout({
+    preheader: 'Registration successful — click to set your CoreX password.',
+    eyebrow: 'ACCOUNT ACCESS READY',
+    title: 'Registration successful',
+    intro:
+      (name ? 'Hi ' + name + ', your' : 'Your') +
+      ' CoreX account is ready. Click the button below to set your password and start using your workspace.',
+    bodyHtml:
+      '<p style="margin:0 0 14px;color:#4a5160;font-size:14px;line-height:1.65;">' +
+      'On the setup page you can choose your password and optionally update your username or email.' +
+      '</p>',
+    details: [
+      { label: 'Username', value: username || '' },
+      { label: 'Link validity', value: expiresHours + ' hours (single use)' }
+    ],
+    ctaLabel: 'Set your password',
+    ctaUrl: setupUrl,
+    footerNote: 'CoreX · Fit Zone — Sent because you registered an account with this email.'
+  });
+  return { subject, text, html };
+}
+
 export function passwordResetEmail({ name, resetUrl, expiresMinutes = 30 }) {
   const subject = 'Reset your CoreX password';
   const text =

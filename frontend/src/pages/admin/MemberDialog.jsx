@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Modal from '../../components/Modal';
 import { Button, Field, Check, ErrorMessage } from '../../components/UI';
 import { api } from '../../lib/api';
+import { NAME_PATTERN, NAME_REGEX, NAME_TITLE, sanitizeName } from '../../lib/format';
 
 const titles = {
   add: 'Add member',
@@ -26,6 +27,8 @@ const explanations = {
 export default function MemberDialog({ action, member, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [name, setName] = useState(member?.name || '');
+  const [nameError, setNameError] = useState('');
   const [issued, setIssued] = useState(null);
   const [copied, setCopied] = useState(false);
   const editing = action === 'add' || action === 'edit';
@@ -39,16 +42,23 @@ export default function MemberDialog({ action, member, onClose, onSaved }) {
     setError('');
     try {
       let result;
-      if (editing)
+      if (editing) {
+        const cleanedName = name.trim().replace(/\s+/g, ' ');
+        if (!NAME_REGEX.test(cleanedName)) {
+          setNameError(NAME_TITLE);
+          setBusy(false);
+          return;
+        }
         result = await api(path, {
           method: member ? 'PATCH' : 'POST',
           body: {
-            name: fields.name,
+            name: cleanedName,
             username: fields.username,
             email: fields.email,
             permissions
           }
         });
+      }
       else if (action === 'reject') result = await api(path + '/reject', { method: 'POST' });
       else if (action === 'delete') result = await api(path, { method: 'DELETE' });
       else
@@ -123,7 +133,16 @@ export default function MemberDialog({ action, member, onClose, onSaved }) {
                 label="Full name"
                 name="name"
                 maxLength={80}
-                defaultValue={member?.name}
+                value={name}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const cleaned = sanitizeName(raw);
+                  setNameError(raw !== cleaned ? NAME_TITLE : '');
+                  setName(cleaned);
+                }}
+                pattern={NAME_PATTERN}
+                title={NAME_TITLE}
+                error={nameError}
                 required
               />
               <Field

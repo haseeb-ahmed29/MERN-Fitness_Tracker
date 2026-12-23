@@ -7,7 +7,7 @@ export function Button({ children, tone = 'primary', className = '', busy, disab
     </button>
   );
 }
-export function Field({ label, hint, children, type, ...props }) {
+export function Field({ label, hint, error, children, type, ...props }) {
   const id = useId();
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === 'password' && !children;
@@ -38,6 +38,7 @@ export function Field({ label, hint, children, type, ...props }) {
         <input id={id} type={type} aria-describedby={hint ? id + '-hint' : undefined} {...props} />
       )}{' '}
       {hint && <small id={id + '-hint'}>{hint}</small>}
+      {error && <small className="field-error" role="alert">{error}</small>}
     </div>
   );
 }

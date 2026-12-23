@@ -6,7 +6,7 @@ import { Loading, ErrorMessage, Button } from './components/UI';
 import AuthLayout from './layouts/AuthLayout';
 import DashboardLayout from './layouts/DashboardLayout';
 import LandingPage from './pages/LandingPage';
-import { Login, Register, ForgotPassword, ResetPassword } from './pages/AuthPages';
+import { Login, Register, ForgotPassword, ResetPassword, SetPassword } from './pages/AuthPages';
 const AdminPanel = lazy(() => import('./pages/admin/AdminPanel'));
 const MemberWorkspace = lazy(() => import('./pages/admin/MemberWorkspace'));
 const FirstPassword = lazy(() => import('./pages/FirstPassword'));
@@ -56,6 +56,8 @@ export default function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/set-password" element={<SetPassword />} />
+          <Route path="/setup-account" element={<SetPassword />} />
           <Route path="/verify-email" element={<Navigate to="/" replace />} />
         </Route>
         {user ? (
