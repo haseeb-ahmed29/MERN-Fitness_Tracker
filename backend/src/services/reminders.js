@@ -14,9 +14,16 @@ import { reminderEmail, workoutReminderEmail } from './emailTemplates.js';
 const MAX_WORKOUT_CATCHUP_MS = 24 * 60 * 60 * 1000;
 
 async function sendNotificationEmail({ email, user, subject, content, context }) {
-  if (!email?.enabled) return { sent: false, retryable: true, error: 'SMTP is not configured.' };
-  if (!user.email) return { sent: false, retryable: false, error: 'User has no email address.' };
+  if (!email?.enabled) {
+    console.warn(JSON.stringify({ level: 'warn', service: 'reminders', context, sent: false, reason: 'smtp_disabled' }));
+    return { sent: false, retryable: true, error: 'SMTP is not configured.' };
+  }
+  if (!user.email) {
+    console.warn(JSON.stringify({ level: 'warn', service: 'reminders', context, sent: false, reason: 'missing_email' }));
+    return { sent: false, retryable: false, error: 'User has no email address.' };
+  }
   if (user.settings?.notifications?.email === false) {
+    console.warn(JSON.stringify({ level: 'warn', service: 'reminders', context, sent: false, reason: 'user_email_disabled' }));
     return { sent: false, retryable: false, error: 'User disabled email notifications.' };
   }
   try {
@@ -317,7 +324,25 @@ export async function runReminders(email, now = new Date(), appUrl = 'http://loc
     retryEmails(Reminder, email, now, appUrl),
     retryEmails(Workout, email, now, appUrl)
   ]);
-  return { recurringProcessed, workoutsProcessed };
+  const [pendingWorkouts, latestWorkout] = await Promise.all([
+    Workout.countDocuments({ kind: 'session', reminderEnabled: true, reminderSentAt: null }),
+    Workout.findOne({ reminderEnabled: true }).sort({ createdAt: -1 }).lean()
+  ]);
+  let latestWorkoutStatus = null;
+  if (latestWorkout) {
+    const owner = await User.findById(latestWorkout.userId).select('accessStatus settings.notifications.email').lean();
+    latestWorkoutStatus = {
+      date: latestWorkout.date,
+      time: formatTime12Hour(latestWorkout.scheduledTime),
+      sent: Boolean(latestWorkout.reminderSentAt),
+      reminderEmail: latestWorkout.reminderEmail !== false,
+      userEmailEnabled: owner ? owner.settings?.notifications?.email !== false : null,
+      userActive: owner ? owner.accessStatus === 'active' : false,
+      status: latestWorkout.status,
+      error: latestWorkout.reminderEmailError || ''
+    };
+  }
+  return { recurringProcessed, workoutsProcessed, pendingWorkouts, latestWorkout: latestWorkoutStatus };
 }
 
 export function startReminderWorker(email, appUrl = 'http://localhost:5173') {
