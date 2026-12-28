@@ -4,7 +4,7 @@ import Workout from '../models/Workout.js';
 import { addDays, weekStart } from '../utils/dates.js';
 
 export async function notify(user, type, title, message, link, eventKey = randomUUID()) {
-  if (!user.settings.notifications[type]) return;
+  if (user.settings?.notifications?.[type] === false) return;
   try {
     await Notification.updateOne(
       { eventKey },

@@ -94,6 +94,7 @@ export default function WorkoutForm({ item, kind, exerciseName = '', onSaved, on
         method: 'PATCH',
         body: {
           ...user.settings,
+          timezone: APP_TIMEZONE,
           notifications: { ...user.settings.notifications, email: true },
           goals: user.goals
         }

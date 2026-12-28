@@ -21,6 +21,14 @@ async function sendNotificationEmail({ email, user, subject, content, context })
   }
   try {
     await email.send(user.email, subject, content);
+    console.log(
+      JSON.stringify({
+        level: 'info',
+        service: 'reminders',
+        context,
+        sent: true
+      })
+    );
     return { sent: true, retryable: false, error: '' };
   } catch (error) {
     const message = error?.message || 'Email delivery failed';
@@ -74,7 +82,7 @@ async function processRecurringReminders(email, now, appUrl) {
         reminder.title,
         'Scheduled for ' + displayTime + ' · Asia/Karachi (PKT)',
         '/settings?tab=reminders',
-        'reminder:' + reminder._id + ':' + date
+        'reminder:' + reminder._id + ':' + date + ':' + reminder.time
       );
       if (reminder.email) {
         const mail = reminderEmail({

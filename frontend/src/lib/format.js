@@ -47,7 +47,9 @@ export function nextHalfHourTime(timeZone = 'Asia/Karachi') {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23'
-  }).format(future);
+  })
+    .format(future)
+    .replace(/^24:/, '00:');
 }
 export function addDays(value, days) {
   const date = new Date(value + 'T12:00:00Z');

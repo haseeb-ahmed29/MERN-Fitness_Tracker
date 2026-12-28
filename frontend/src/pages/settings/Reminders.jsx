@@ -1,7 +1,7 @@
 import { useRecordWorkspace, useRecordData } from '../../context/RecordWorkspace';
 import { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
-import { formatTime12Hour } from '../../lib/format';
+import { APP_TIMEZONE, formatTime12Hour } from '../../lib/format';
 import {
   Button,
   Field,
@@ -40,6 +40,7 @@ function ReminderForm({ item, onSaved, onClose }) {
         method: 'PATCH',
         body: {
           ...user.settings,
+          timezone: APP_TIMEZONE,
           notifications: { ...user.settings.notifications, email: true },
           goals: user.goals
         }

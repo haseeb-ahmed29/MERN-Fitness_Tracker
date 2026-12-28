@@ -50,7 +50,9 @@ export function localTime(timeZone = 'Asia/Karachi', value = new Date()) {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23'
-  }).format(value);
+  })
+    .format(value)
+    .replace(/^24:/, '00:');
 }
 
 export function zonedDateTimeToUtc(dateStr, timeStr, timeZone = 'Asia/Karachi') {
