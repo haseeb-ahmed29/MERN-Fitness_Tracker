@@ -1,5 +1,28 @@
 import { formatTime12Hour } from '../utils/dates.js';
 
+const PRODUCTION_APP_URL = 'https://corex-puce.vercel.app';
+
+function normalizeEmailBaseUrl(url) {
+  const cleaned = String(url || '').trim().replace(/\/+$/, '');
+  if (cleaned && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(cleaned)) {
+    return cleaned;
+  }
+  const vercelProd = String(process.env.VERCEL_PROJECT_PRODUCTION_URL || '').trim();
+  if (vercelProd && !/^(localhost|127\.0\.0\.1)/i.test(vercelProd)) {
+    return 'https://' + vercelProd.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  }
+  return PRODUCTION_APP_URL;
+}
+
+function normalizeEmailLink(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(raw)) {
+    return raw.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, normalizeEmailBaseUrl(''));
+  }
+  return raw;
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replaceAll('&', '&amp;')
@@ -58,12 +81,13 @@ export function renderEmailLayout({
       '</td></tr></table>'
     : '';
 
+  const safeCtaUrl = normalizeEmailLink(ctaUrl);
   const ctaBlock =
-    ctaLabel && ctaUrl
+    ctaLabel && safeCtaUrl
       ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 10px;">' +
         '<tr><td style="border-radius:12px;background:#fb7359;">' +
         '<a href="' +
-        escapeHtml(ctaUrl) +
+        escapeHtml(safeCtaUrl) +
         '" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 24px;font-size:14px;font-weight:700;color:#321d17;text-decoration:none;border-radius:12px;">' +
         escapeHtml(ctaLabel) +
         '</a>' +
@@ -71,9 +95,9 @@ export function renderEmailLayout({
         '<p style="margin:12px 0 0;color:#68707e;font-size:12px;line-height:1.6;word-break:break-all;">' +
         'If the button does not work, open this link:<br />' +
         '<a href="' +
-        escapeHtml(ctaUrl) +
+        escapeHtml(safeCtaUrl) +
         '" style="color:#d4563d;text-decoration:underline;">' +
-        escapeHtml(ctaUrl) +
+        escapeHtml(safeCtaUrl) +
         '</a>' +
         '</p>'
       : '';
@@ -146,12 +170,13 @@ export function renderEmailLayout({
 }
 
 export function welcomeEmail({ name, appUrl }) {
+  const baseUrl = normalizeEmailBaseUrl(appUrl);
   const subject = 'Welcome to CoreX';
   const text =
     'Welcome, ' +
     name +
     '.\nYour personal fitness tracker is ready.\n\nOpen CoreX: ' +
-    appUrl;
+    baseUrl;
   const html = renderEmailLayout({
     preheader: 'Your CoreX personal fitness workspace is ready.',
     eyebrow: 'WELCOME TO YOUR FIT ZONE',
@@ -163,13 +188,14 @@ export function welcomeEmail({ name, appUrl }) {
       { label: 'Included', value: 'Workouts, meals, progress & reminders' }
     ],
     ctaLabel: 'Open your dashboard',
-    ctaUrl: appUrl,
+    ctaUrl: baseUrl,
     footerNote: 'CoreX · Fit Zone — Your pace. Your progress. Your space.'
   });
   return { subject, text, html };
 }
 
 export function accountSetupEmail({ name, username, setupUrl, expiresHours = 24 }) {
+  const safeSetupUrl = normalizeEmailLink(setupUrl);
   const subject = 'Welcome to CoreX — Set your password';
   const text =
     'Hi ' +
@@ -177,7 +203,7 @@ export function accountSetupEmail({ name, username, setupUrl, expiresHours = 24 
     ',\n\nYour registration on CoreX is successful! Click the link below within ' +
     expiresHours +
     ' hours to set your password and activate your login access:\n\n' +
-    setupUrl +
+    safeSetupUrl +
     '\n\nUsername: ' +
     (username || '') +
     '\nYou can also update your username or email (optional) on that page.\n\nIf you did not register this account, you can ignore this email.';
@@ -197,19 +223,20 @@ export function accountSetupEmail({ name, username, setupUrl, expiresHours = 24 
       { label: 'Link validity', value: expiresHours + ' hours (single use)' }
     ],
     ctaLabel: 'Set your password',
-    ctaUrl: setupUrl,
+    ctaUrl: safeSetupUrl,
     footerNote: 'CoreX · Fit Zone — Sent because you registered an account with this email.'
   });
   return { subject, text, html };
 }
 
 export function passwordResetEmail({ name, resetUrl, expiresMinutes = 30 }) {
+  const safeResetUrl = normalizeEmailLink(resetUrl);
   const subject = 'Reset your CoreX password';
   const text =
     'Open this link within ' +
     expiresMinutes +
     ' minutes to choose a new password.\n\n' +
-    resetUrl +
+    safeResetUrl +
     '\n\nIf you did not request this, you can ignore this email.';
   const html = renderEmailLayout({
     preheader: 'Reset your CoreX password within ' + expiresMinutes + ' minutes.',
@@ -227,13 +254,14 @@ export function passwordResetEmail({ name, resetUrl, expiresMinutes = 30 }) {
       { label: 'Security', value: 'Updating your password signs out older sessions' }
     ],
     ctaLabel: 'Choose a new password',
-    ctaUrl: resetUrl,
+    ctaUrl: safeResetUrl,
     footerNote: 'CoreX · Fit Zone — Sent because a password reset was requested for your account.'
   });
   return { subject, text, html };
 }
 
 export function reminderEmail({ name, title, type, time, timezone = 'Asia/Karachi', appUrl }) {
+  const baseUrl = normalizeEmailBaseUrl(appUrl);
   const displayTime = formatTime12Hour(time);
   const zoneLabel = timezone === 'Asia/Karachi' ? 'Asia/Karachi · PKT' : timezone;
   const subject = 'CoreX reminder · ' + title;
@@ -244,7 +272,7 @@ export function reminderEmail({ name, title, type, time, timezone = 'Asia/Karach
     ' (' +
     zoneLabel +
     ').\n\nManage reminders in CoreX: ' +
-    appUrl +
+    baseUrl +
     '/settings?tab=reminders';
   const html = renderEmailLayout({
     preheader: title + ' — scheduled for ' + displayTime + ' (' + zoneLabel + ').',
@@ -259,7 +287,7 @@ export function reminderEmail({ name, title, type, time, timezone = 'Asia/Karach
       { label: 'Timezone', value: zoneLabel }
     ],
     ctaLabel: 'Open reminders',
-    ctaUrl: appUrl ? appUrl + '/settings?tab=reminders' : '',
+    ctaUrl: baseUrl + '/settings?tab=reminders',
     footerNote: 'CoreX · Fit Zone — Manage your reminder schedule anytime in Settings.'
   });
   return { subject, text, html };
@@ -275,6 +303,7 @@ export function workoutReminderEmail({
   category,
   appUrl
 }) {
+  const baseUrl = normalizeEmailBaseUrl(appUrl);
   const displayTime = formatTime12Hour(time);
   const zoneLabel = timezone === 'Asia/Karachi' ? 'Asia/Karachi · PKT' : timezone;
   const subject = 'CoreX workout reminder · ' + title;
@@ -289,8 +318,9 @@ export function workoutReminderEmail({
     zoneLabel +
     ').\nDuration: ' +
     (duration || 0) +
-    ' min.' +
-    (appUrl ? '\nOpen workouts: ' + appUrl + '/workouts' : '');
+    ' min.\nOpen workouts: ' +
+    baseUrl +
+    '/workouts';
   const html = renderEmailLayout({
     preheader: 'Time for ' + title + ' (' + date + ' at ' + displayTime + ').',
     eyebrow: 'WORKOUT REMINDER',
@@ -308,7 +338,7 @@ export function workoutReminderEmail({
       { label: 'Planned duration', value: (duration || 0) + ' min' }
     ],
     ctaLabel: 'View workout in CoreX',
-    ctaUrl: appUrl ? appUrl + '/workouts' : '',
+    ctaUrl: baseUrl + '/workouts',
     footerNote: 'CoreX · Fit Zone — One day at a time.'
   });
   return { subject, text, html };

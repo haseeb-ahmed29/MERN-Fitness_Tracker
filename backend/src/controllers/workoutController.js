@@ -3,6 +3,7 @@ import { dateFilter, literalRegex, pagination } from '../utils/dates.js';
 import { requireResult } from '../utils/errors.js';
 import { workoutNotifications } from '../services/notifications.js';
 import { processWorkoutReminder } from '../services/reminders.js';
+import { resolveEmailAppUrl } from '../config/env.js';
 
 export async function listWorkouts(req, res) {
   const query = req.filters;
@@ -27,7 +28,7 @@ export function workoutHandlers(deps = {}) {
         workout,
         deps.email,
         new Date(),
-        deps.config?.clientUrl || 'http://localhost:5173'
+        resolveEmailAppUrl(deps.config?.clientUrl)
       );
     } catch (error) {
       console.error('Immediate workout reminder check failed:', error?.message || error);

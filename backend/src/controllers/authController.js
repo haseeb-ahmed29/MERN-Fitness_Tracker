@@ -5,6 +5,7 @@ import { hashPassword, verifyPassword, randomToken, tokenHash } from '../utils/p
 import { isOriginAllowed } from '../middleware/auth.js';
 import { accountSetupEmail, passwordResetEmail } from '../services/emailTemplates.js';
 import { issueTemporaryPassword } from '../services/accountAccess.js';
+import { resolveEmailAppUrl } from '../config/env.js';
 
 export function publicUser(user) {
   const data = user.toObject ? user.toObject() : { ...user };
@@ -88,10 +89,11 @@ export function authController({ config, email }) {
         });
         const token = await issueToken(user, 'setup');
         const requestOrigin = req.headers.origin;
-        const appUrl =
+        const appUrl = resolveEmailAppUrl(
           requestOrigin && isOriginAllowed(requestOrigin, config.clientUrl, config.nodeEnv, config.port)
             ? requestOrigin
-            : config.clientUrl;
+            : config.clientUrl
+        );
         const setupMail = accountSetupEmail({
           name: user.name,
           username: user.username,
@@ -227,10 +229,11 @@ export function authController({ config, email }) {
       if (user && user.accessStatus === 'active' && !user.mustChangePassword) {
         const token = await issueToken(user, 'reset');
         const requestOrigin = req.headers.origin;
-        const appUrl =
+        const appUrl = resolveEmailAppUrl(
           requestOrigin && isOriginAllowed(requestOrigin, config.clientUrl, config.nodeEnv, config.port)
             ? requestOrigin
-            : config.clientUrl;
+            : config.clientUrl
+        );
         const resetMail = passwordResetEmail({
           name: user.name,
           resetUrl: appUrl + '/reset-password?token=' + token,

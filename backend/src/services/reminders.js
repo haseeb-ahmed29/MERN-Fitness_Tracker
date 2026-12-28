@@ -10,6 +10,7 @@ import {
 } from '../utils/dates.js';
 import { notify } from './notifications.js';
 import { reminderEmail, workoutReminderEmail } from './emailTemplates.js';
+import { PRODUCTION_APP_URL, resolveEmailAppUrl } from '../config/env.js';
 
 const MAX_WORKOUT_CATCHUP_MS = 24 * 60 * 60 * 1000;
 
@@ -157,7 +158,7 @@ export async function processWorkoutReminder(
   workout,
   email,
   now = new Date(),
-  appUrl = 'http://localhost:5173',
+  appUrl = PRODUCTION_APP_URL,
   preloadedUser = null
 ) {
   if (!workout || workout.kind !== 'session' || !workout.reminderEnabled || workout.reminderSentAt) {
@@ -321,14 +322,15 @@ async function retryEmails(Model, email, now, appUrl) {
   }
 }
 
-export async function runReminders(email, now = new Date(), appUrl = 'http://localhost:5173') {
+export async function runReminders(email, now = new Date(), appUrl = PRODUCTION_APP_URL) {
+  const safeAppUrl = resolveEmailAppUrl(appUrl);
   const [recurringProcessed, workoutsProcessed] = await Promise.all([
-    processRecurringReminders(email, now, appUrl),
-    processScheduledWorkouts(email, now, appUrl)
+    processRecurringReminders(email, now, safeAppUrl),
+    processScheduledWorkouts(email, now, safeAppUrl)
   ]);
   await Promise.all([
-    retryEmails(Reminder, email, now, appUrl),
-    retryEmails(Workout, email, now, appUrl)
+    retryEmails(Reminder, email, now, safeAppUrl),
+    retryEmails(Workout, email, now, safeAppUrl)
   ]);
   const [pendingWorkouts, latestWorkout] = await Promise.all([
     Workout.countDocuments({ kind: 'session', reminderEnabled: true, reminderSentAt: null }),
@@ -352,7 +354,7 @@ export async function runReminders(email, now = new Date(), appUrl = 'http://loc
   return { recurringProcessed, workoutsProcessed, pendingWorkouts, latestWorkout: latestWorkoutStatus };
 }
 
-export function startReminderWorker(email, appUrl = 'http://localhost:5173') {
+export function startReminderWorker(email, appUrl = PRODUCTION_APP_URL) {
   let running = false;
   const tick = async () => {
     if (running) return;

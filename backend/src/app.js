@@ -15,6 +15,7 @@ import { createEmailService } from './services/email.js';
 import { createMediaService } from './services/cloudinary.js';
 import { runReminders } from './services/reminders.js';
 import { APP_TIMEZONE, formatTime12Hour, localTime } from './utils/dates.js';
+import { resolveEmailAppUrl } from './config/env.js';
 import { csrfProtection, isOriginAllowed, requireAuth } from './middleware/auth.js';
 import { errorHandler } from './middleware/error.js';
 import authRoutes from './routes/authRoutes.js';
@@ -99,11 +100,13 @@ export function createApp(config, overrides = {}) {
     }
     try {
       const now = new Date();
-      const result = await runReminders(email, now, config.clientUrl);
+      const appUrl = resolveEmailAppUrl(config.clientUrl);
+      const result = await runReminders(email, now, appUrl);
       return res.json({
         status: 'ok',
         timezone: APP_TIMEZONE,
         time: formatTime12Hour(localTime(APP_TIMEZONE, now)),
+        appUrl,
         ...result
       });
     } catch (error) {
