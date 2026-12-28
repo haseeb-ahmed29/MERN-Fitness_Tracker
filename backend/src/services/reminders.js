@@ -54,10 +54,16 @@ async function sendNotificationEmail({ email, user, subject, content, context })
   }
 }
 
+const isUserActive = (user) =>
+  Boolean(user) && !['pending', 'suspended'].includes(user.accessStatus);
+
 async function loadActiveUsersMap(records) {
   const ids = [...new Set(records.map((r) => r?.userId?.toString()).filter(Boolean))];
   if (!ids.length) return new Map();
-  const users = await User.find({ _id: { $in: ids }, accessStatus: 'active' });
+  const users = await User.find({
+    _id: { $in: ids },
+    accessStatus: { $nin: ['pending', 'suspended'] }
+  });
   return new Map(users.map((u) => [u._id.toString(), u]));
 }
 
@@ -159,7 +165,7 @@ export async function processWorkoutReminder(
   }
   if (!workout.date || !workout.scheduledTime) return false;
   const user = preloadedUser || (await User.findById(workout.userId));
-  if (!user || user.accessStatus !== 'active') return false;
+  if (!isUserActive(user)) return false;
   const timezone = APP_TIMEZONE;
   const scheduledAt = zonedDateTimeToUtc(workout.date, workout.scheduledTime, timezone);
   const elapsedMs = now.getTime() - scheduledAt.getTime();
@@ -279,7 +285,7 @@ async function retryEmails(Model, email, now, appUrl) {
     const expired = workout
       ? now - new Date(record.reminderSentAt) > MAX_WORKOUT_CATCHUP_MS
       : record.lastSentDate !== localDate(zone, now);
-    if (!user || user.accessStatus !== 'active' || expired || user.settings?.notifications?.email === false) {
+    if (!isUserActive(user) || expired || user.settings?.notifications?.email === false) {
       await Model.updateOne(filter, { $set: { emailRetryAt: null } });
       continue;
     }
@@ -337,7 +343,8 @@ export async function runReminders(email, now = new Date(), appUrl = 'http://loc
       sent: Boolean(latestWorkout.reminderSentAt),
       reminderEmail: latestWorkout.reminderEmail !== false,
       userEmailEnabled: owner ? owner.settings?.notifications?.email !== false : null,
-      userActive: owner ? owner.accessStatus === 'active' : false,
+      userActive: isUserActive(owner),
+      accessStatus: owner ? (owner.accessStatus ?? 'missing') : 'not_found',
       status: latestWorkout.status,
       error: latestWorkout.reminderEmailError || ''
     };
