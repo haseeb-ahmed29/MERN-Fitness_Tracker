@@ -47,17 +47,25 @@ async function sendNotificationEmail({ email, user, subject, content, context })
   }
 }
 
+async function loadActiveUsersMap(records) {
+  const ids = [...new Set(records.map((r) => r?.userId?.toString()).filter(Boolean))];
+  if (!ids.length) return new Map();
+  const users = await User.find({ _id: { $in: ids }, accessStatus: 'active' });
+  return new Map(users.map((u) => [u._id.toString(), u]));
+}
+
 async function processRecurringReminders(email, now, appUrl) {
   let processed = 0;
-  const cursor = Reminder.find({ enabled: true }).cursor();
-  for await (const reminder of cursor) {
+  const reminders = await Reminder.find({ enabled: true });
+  const usersById = await loadActiveUsersMap(reminders);
+  const timezone = APP_TIMEZONE;
+  const date = localDate(timezone, now);
+  const day = new Date(date + 'T12:00:00Z').getUTCDay();
+  const time = localTime(timezone, now);
+  for (const reminder of reminders) {
     try {
-      const user = await User.findById(reminder.userId);
-      if (!user || user.accessStatus !== 'active') continue;
-      const timezone = APP_TIMEZONE;
-      const date = localDate(timezone, now);
-      const day = new Date(date + 'T12:00:00Z').getUTCDay();
-      const time = localTime(timezone, now);
+      const user = usersById.get(reminder.userId?.toString());
+      if (!user) continue;
       if (!reminder.days.includes(day) || time < reminder.time) continue;
       const claimed = await Reminder.findOneAndUpdate(
         {
@@ -132,12 +140,18 @@ async function processRecurringReminders(email, now, appUrl) {
   return processed;
 }
 
-export async function processWorkoutReminder(workout, email, now = new Date(), appUrl = 'http://localhost:5173') {
+export async function processWorkoutReminder(
+  workout,
+  email,
+  now = new Date(),
+  appUrl = 'http://localhost:5173',
+  preloadedUser = null
+) {
   if (!workout || workout.kind !== 'session' || !workout.reminderEnabled || workout.reminderSentAt) {
     return false;
   }
   if (!workout.date || !workout.scheduledTime) return false;
-  const user = await User.findById(workout.userId);
+  const user = preloadedUser || (await User.findById(workout.userId));
   if (!user || user.accessStatus !== 'active') return false;
   const timezone = APP_TIMEZONE;
   const scheduledAt = zonedDateTimeToUtc(workout.date, workout.scheduledTime, timezone);
@@ -208,14 +222,17 @@ export async function processWorkoutReminder(workout, email, now = new Date(), a
 
 async function processScheduledWorkouts(email, now, appUrl) {
   let processed = 0;
-  const cursor = Workout.find({
+  const workouts = await Workout.find({
     kind: 'session',
     reminderEnabled: true,
     reminderSentAt: null
-  }).cursor();
-  for await (const workout of cursor) {
+  });
+  const usersById = await loadActiveUsersMap(workouts);
+  for (const workout of workouts) {
     try {
-      if (await processWorkoutReminder(workout, email, now, appUrl)) processed++;
+      const user = usersById.get(workout.userId?.toString());
+      if (!user) continue;
+      if (await processWorkoutReminder(workout, email, now, appUrl, user)) processed++;
     } catch (error) {
       console.error(
         JSON.stringify({
@@ -239,14 +256,17 @@ async function retryEmails(Model, email, now, appUrl) {
       ? { reminderEnabled: true, reminderEmail: { $ne: false } }
       : { enabled: true, email: true })
   };
-  for await (const record of Model.find(due).cursor()) {
+  const records = await Model.find(due);
+  if (!records.length) return;
+  const usersById = await loadActiveUsersMap(records);
+  for (const record of records) {
     const lease = new Date(now.getTime() + 120000);
     const claimed = await Model.findOneAndUpdate(
       { ...due, _id: record._id, emailRetryAt: record.emailRetryAt },
       { $set: { emailRetryAt: lease } }
     );
     if (!claimed) continue;
-    const user = await User.findById(record.userId);
+    const user = usersById.get(record.userId?.toString());
     const filter = { _id: record._id, emailRetryAt: lease };
     const zone = APP_TIMEZONE;
     const expired = workout
