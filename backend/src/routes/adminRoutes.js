@@ -178,7 +178,7 @@ export default function adminRoutes(deps) {
     req.user = req.member;
     next();
   });
-  records.use(personalRecords());
+  records.use(personalRecords(deps));
   records.get('/reports', validateQuery, report);
   records.get('/reminders', listReminders);
   records.post('/reminders', validate(reminderSchema), createReminder);

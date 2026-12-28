@@ -1,7 +1,7 @@
 import Workout from '../models/Workout.js';
 import Meal from '../models/Meal.js';
 import Progress from '../models/Progress.js';
-import { addDays, weekStart, localDate, dayRange } from '../utils/dates.js';
+import { APP_TIMEZONE, addDays, weekStart, localDate, dayRange } from '../utils/dates.js';
 import { ApiError } from '../utils/errors.js';
 
 export function weightStatus(entries, target) {
@@ -17,7 +17,7 @@ export function weightStatus(entries, target) {
   return { tone: 'warning', label: 'Holding steady' };
 }
 export async function dashboard(req, res) {
-  const today = localDate(req.user.settings.timezone);
+  const today = localDate(APP_TIMEZONE);
   const start = weekStart(today);
   const from = req.filters.from || addDays(today, -29);
   const to = req.filters.to || today;

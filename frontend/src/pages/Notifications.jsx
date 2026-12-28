@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useData } from '../hooks/useData';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
+import { formatDateTime12Hour } from '../lib/format';
 import { PageTitle, Button, Badge, Empty, Loading, ErrorMessage } from '../components/UI';
 export default function Notifications() {
   const { data, loading, error, reload } = useData('/notifications'),
@@ -39,7 +40,7 @@ export default function Notifications() {
                     {item.title} {!item.read && <Badge>New</Badge>}
                   </h3>
                   <p>{item.message}</p>
-                  <small className="muted">{new Date(item.createdAt).toLocaleString()}</small>
+                  <small className="muted">{formatDateTime12Hour(item.createdAt)}</small>
                 </div>
                 <div className="row-actions">
                   <Link

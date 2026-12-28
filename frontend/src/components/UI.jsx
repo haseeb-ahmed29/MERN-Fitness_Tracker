@@ -53,6 +53,64 @@ export function Select({ label, children, ...props }) {
     </div>
   );
 }
+export function TimeField({ label, hint, value = '18:00', onChange, required = false }) {
+  const id = useId();
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || ''));
+  const hour24 = match ? Number(match[1]) : 18;
+  const minute = match ? match[2] : '00';
+  const period = hour24 >= 12 ? 'PM' : 'AM';
+  const hour12 = String(hour24 % 12 || 12);
+
+  function emit(nextHour12, nextMinute, nextPeriod) {
+    let h = Number(nextHour12) % 12;
+    if (nextPeriod === 'PM') h += 12;
+    onChange(String(h).padStart(2, '0') + ':' + String(nextMinute).padStart(2, '0'));
+  }
+
+  return (
+    <div className="field">
+      <label htmlFor={id + '-hour'}>{label}</label>
+      <div className="time-picker-row" role="group" aria-label={label}>
+        <select
+          id={id + '-hour'}
+          aria-label="Hour"
+          required={required}
+          value={hour12}
+          onChange={(e) => emit(e.target.value, minute, period)}
+        >
+          {Array.from({ length: 12 }, (_, i) => String(i + 1)).map((h) => (
+            <option key={h} value={h}>
+              {h}
+            </option>
+          ))}
+        </select>
+        <span className="time-picker-sep" aria-hidden="true">:</span>
+        <select
+          aria-label="Minute"
+          required={required}
+          value={minute}
+          onChange={(e) => emit(hour12, e.target.value, period)}
+        >
+          {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')).map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="AM or PM"
+          required={required}
+          value={period}
+          onChange={(e) => emit(hour12, minute, e.target.value)}
+        >
+          <option value="AM">AM</option>
+          <option value="PM">PM</option>
+        </select>
+      </div>
+      {hint && <small>{hint}</small>}
+    </div>
+  );
+}
 export function Textarea({ label, ...props }) {
   const id = useId();
   return (

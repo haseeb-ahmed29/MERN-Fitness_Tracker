@@ -18,10 +18,14 @@ export const updateReminder = async (req, res) => {
   const scheduleChanged =
     existing.time !== req.body.time ||
     !sameDays ||
-    (!existing.enabled && req.body.enabled);
+    (!existing.enabled && req.body.enabled) ||
+    (!existing.email && req.body.email);
   const update = {
-    ...req.body,
-    lastEmailError: '',
+    $set: {
+      ...req.body,
+      lastEmailError: '',
+      ...(scheduleChanged ? { emailAttempts: 0, emailRetryAt: null } : {})
+    },
     ...(scheduleChanged ? { $unset: { lastSentDate: '' } } : {})
   };
   const item = requireResult(

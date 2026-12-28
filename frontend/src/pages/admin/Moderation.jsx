@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../../lib/api';
 import { useData } from '../../hooks/useData';
 import { useToast } from '../../context/ToastContext';
+import { formatDateTime12Hour } from '../../lib/format';
 import { Badge, Empty, ErrorMessage, Loading, Pagination } from '../../components/UI';
 import { Confirm } from '../../components/Modal';
 
@@ -53,7 +54,7 @@ export default function Moderation({ type, onChange }) {
                 <strong>{item.subject || item.title || item.userId?.name || 'Reply'}</strong>
                 <small className="muted">
                   {item.userId?.username ? '@' + item.userId.username + ' · ' : ''}
-                  {new Date(item.createdAt).toLocaleDateString()}
+                  {formatDateTime12Hour(item.createdAt)}
                 </small>
               </div>
               {tickets && (

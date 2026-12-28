@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { queryString } from '../lib/api';
-import { dateLabel, displayValue, unit, today } from '../lib/format';
+import { APP_TIMEZONE, dateLabel, displayValue, formatTime12Hour, unit, today } from '../lib/format';
 import {
   PageTitle,
   Button,
@@ -155,8 +155,8 @@ export default function Workouts() {
                   {item.reminderEnabled && item.scheduledTime && (
                     <Badge tone={item.reminderSentAt ? 'success' : 'neutral'}>
                       {item.reminderSentAt
-                        ? 'Reminded ' + item.scheduledTime
-                        : 'Scheduled ' + item.scheduledTime}
+                        ? 'Reminded ' + formatTime12Hour(item.scheduledTime)
+                        : 'Scheduled ' + formatTime12Hour(item.scheduledTime)}
                     </Badge>
                   )}
                 </div>
@@ -216,7 +216,7 @@ export default function Workouts() {
                         _id: undefined,
                         kind: 'session',
                         status: 'completed',
-                        date: today(user.settings.timezone)
+                        date: today(APP_TIMEZONE)
                       });
                     }}
                   >

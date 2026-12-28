@@ -5,8 +5,16 @@ import catalogueNames from '../../lib/workoutNames.json';
 import ExerciseSelect from './ExerciseSelect';
 import { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
-import { today, nextHalfHourTime, displayValue, storedValue, unit } from '../../lib/format';
-import { Button, Field, Select, Check, Textarea, ErrorMessage } from '../UI';
+import {
+  APP_TIMEZONE,
+  today,
+  nextHalfHourTime,
+  formatTime12Hour,
+  displayValue,
+  storedValue,
+  unit
+} from '../../lib/format';
+import { Button, Field, Select, TimeField, Check, Textarea, ErrorMessage } from '../UI';
 const emptyExercise = () => ({
   name: '',
   sets: 3,
@@ -43,7 +51,7 @@ export default function WorkoutForm({ item, kind, exerciseName = '', onSaved, on
       : {
           kind,
           title: exerciseName,
-          date: today(user.settings.timezone),
+          date: today(APP_TIMEZONE),
           category: 'strength',
           tags: '',
           notes: '',
@@ -69,12 +77,12 @@ export default function WorkoutForm({ item, kind, exerciseName = '', onSaved, on
       ...current,
       reminderEnabled: checked,
       date:
-        checked && !current.scheduledTime && current.date === today(user.settings.timezone)
-          ? today(user.settings.timezone, new Date(Date.now() + 30 * 60000))
+        checked && !current.scheduledTime && current.date === today(APP_TIMEZONE)
+          ? today(APP_TIMEZONE, new Date(Date.now() + 30 * 60000))
           : current.date,
       scheduledTime:
         checked && !current.scheduledTime
-          ? nextHalfHourTime(user.settings.timezone)
+          ? nextHalfHourTime(APP_TIMEZONE)
           : current.scheduledTime,
       status: checked && !item?._id && current.status === 'completed' ? 'planned' : current.status
     }));
@@ -204,13 +212,15 @@ export default function WorkoutForm({ item, kind, exerciseName = '', onSaved, on
           {form.reminderEnabled && (
             <>
               <div className="form-grid">
-                <Field
+                <TimeField
                   label="Scheduled time"
-                  type="time"
                   required
-                  value={form.scheduledTime}
-                  onChange={(e) => set('scheduledTime', e.target.value)}
-                  hint={'Timezone: ' + user.settings.timezone}
+                  value={form.scheduledTime || nextHalfHourTime(APP_TIMEZONE)}
+                  onChange={(value) => set('scheduledTime', value)}
+                  hint={
+                    formatTime12Hour(form.scheduledTime || nextHalfHourTime(APP_TIMEZONE)) +
+                    ' · Asia/Karachi (PKT · UTC+5)'
+                  }
                 />
               </div>
               <Check

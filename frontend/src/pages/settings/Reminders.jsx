@@ -1,10 +1,12 @@
 import { useRecordWorkspace, useRecordData } from '../../context/RecordWorkspace';
 import { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
+import { formatTime12Hour } from '../../lib/format';
 import {
   Button,
   Field,
   Select,
+  TimeField,
   Check,
   Badge,
   Actions,
@@ -82,12 +84,12 @@ function ReminderForm({ item, onSaved, onClose }) {
           <option value="meal">Meal</option>
           <option value="goal">Goal check-in</option>
         </Select>
-        <Field
+        <TimeField
           label="Time"
-          type="time"
           required
           value={form.time}
-          onChange={(e) => set('time', e.target.value)}
+          onChange={(value) => set('time', value)}
+          hint={formatTime12Hour(form.time) + ' · Asia/Karachi (PKT · UTC+5)'}
         />
       </div>
       <fieldset className="days">
@@ -173,8 +175,8 @@ export default function Reminders() {
           <Button onClick={() => setEditing({})}>+ Add reminder</Button>
         </div>
         <p className="muted small">
-          Timezone: {user.settings.timezone}. Reminders are checked while the app server is running.
-          Missed reminders from today arrive when it restarts; older days are not replayed.
+          Timezone: Asia/Karachi (Pakistan Standard Time · UTC+5). All reminders are displayed in
+          12-hour AM/PM format and delivered automatically according to PKT.
         </p>
         <ErrorMessage message={error} retry={reload} />
         {loading ? (
@@ -186,7 +188,7 @@ export default function Reminders() {
                 <div>
                   <strong>{item.title}</strong>
                   <p>
-                    {item.time} · {item.days.map((d) => days[d]).join(', ')}
+                    {formatTime12Hour(item.time)} · {item.days.map((d) => days[d]).join(', ')}
                   </p>
                   <Badge tone={item.enabled ? 'success' : 'neutral'}>
                     {item.enabled ? 'Active' : 'Paused'}

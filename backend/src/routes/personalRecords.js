@@ -2,12 +2,7 @@ import { Router } from 'express';
 import { validateQuery } from '../middleware/validate.js';
 import { recordRoutes } from './recordRoutes.js';
 import { workoutSchema, mealSchema, progressSchema } from '../validators/index.js';
-import {
-  listWorkouts,
-  createWorkout,
-  updateWorkout,
-  deleteWorkout
-} from '../controllers/workoutController.js';
+import { workoutHandlers } from '../controllers/workoutController.js';
 import { listMeals, createMeal, updateMeal, deleteMeal } from '../controllers/mealController.js';
 import {
   listProgress,
@@ -17,12 +12,18 @@ import {
 } from '../controllers/progressController.js';
 import { dashboard } from '../controllers/dashboardController.js';
 
-export function personalRecords() {
+export function personalRecords(deps = {}) {
   const router = Router();
+  const workouts = workoutHandlers(deps);
   router.use(
     '/workouts',
     recordRoutes(
-      { list: listWorkouts, create: createWorkout, update: updateWorkout, remove: deleteWorkout },
+      {
+        list: workouts.listWorkouts,
+        create: workouts.createWorkout,
+        update: workouts.updateWorkout,
+        remove: workouts.deleteWorkout
+      },
       workoutSchema
     )
   );

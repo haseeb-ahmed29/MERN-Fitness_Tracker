@@ -1,10 +1,36 @@
-export function safeTimezone(timeZone = 'Asia/Karachi') {
+export const APP_TIMEZONE = 'Asia/Karachi';
+
+export function safeTimezone(timeZone = APP_TIMEZONE) {
+  const candidate = String(timeZone || '').trim();
+  if (!candidate) return APP_TIMEZONE;
   try {
-    new Intl.DateTimeFormat('en-CA', { timeZone });
-    return timeZone;
+    new Intl.DateTimeFormat('en-CA', { timeZone: candidate });
+    return candidate;
   } catch {
-    return 'UTC';
+    return APP_TIMEZONE;
   }
+}
+export function formatTime12Hour(timeStr) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(timeStr || '').trim());
+  if (!match) return String(timeStr || '');
+  const hour24 = Number(match[1]);
+  const minute = match[2];
+  const period = hour24 >= 12 ? 'PM' : 'AM';
+  const hour12 = hour24 % 12 || 12;
+  return `${hour12}:${minute} ${period}`;
+}
+export function formatDateTime12Hour(value = new Date(), timeZone = APP_TIMEZONE) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: safeTimezone(timeZone),
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  }).format(date);
 }
 export function today(timeZone = 'Asia/Karachi', date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', {

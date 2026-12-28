@@ -1,13 +1,14 @@
 import { useRecordWorkspace } from '../../context/RecordWorkspace';
 import { useState, useEffect } from 'react';
 import { useToast } from '../../context/ToastContext';
-import { displayValue, storedValue, unit } from '../../lib/format';
+import { APP_TIMEZONE, displayValue, storedValue, unit } from '../../lib/format';
 import { Button, Field, Select, Check, ErrorMessage } from '../../components/UI';
 export default function Preferences() {
   const { user, setUser, recordApi } = useRecordWorkspace(),
     toast = useToast();
   const [form, setForm] = useState({
       ...user.settings,
+      timezone: APP_TIMEZONE,
       goals: {
         ...user.goals,
         targetWeight:
@@ -49,6 +50,7 @@ export default function Preferences() {
         method: 'PATCH',
         body: {
           ...form,
+          timezone: APP_TIMEZONE,
           goals: {
             weeklyWorkouts: Number(form.goals.weeklyWorkouts),
             dailyCalories: Number(form.goals.dailyCalories),
@@ -92,25 +94,10 @@ export default function Preferences() {
         <Field
           label="Timezone"
           required
-          value={form.timezone}
-          onChange={(e) => set('timezone', e.target.value)}
-          list="timezones"
-          hint="Controls your daily dashboard and scheduled reminders."
+          readOnly
+          value="Asia/Karachi (Pakistan Standard Time · UTC+5)"
+          hint="Application timezone is locked to Pakistan Standard Time (12-hour AM/PM format) for all reminders."
         />
-        <datalist id="timezones">
-          {[
-            'Asia/Karachi',
-            'Asia/Dubai',
-            'Asia/Kolkata',
-            'Europe/London',
-            'America/New_York',
-            'America/Los_Angeles',
-            'Australia/Sydney',
-            'UTC'
-          ].map((zone) => (
-            <option key={zone}>{zone}</option>
-          ))}
-        </datalist>
       </section>
       <section className="card">
         <h2>Your personal goals</h2>

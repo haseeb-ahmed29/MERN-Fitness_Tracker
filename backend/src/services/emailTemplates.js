@@ -1,3 +1,5 @@
+import { formatTime12Hour } from '../utils/dates.js';
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replaceAll('&', '&amp;')
@@ -231,19 +233,21 @@ export function passwordResetEmail({ name, resetUrl, expiresMinutes = 30 }) {
   return { subject, text, html };
 }
 
-export function reminderEmail({ name, title, type, time, timezone, appUrl }) {
+export function reminderEmail({ name, title, type, time, timezone = 'Asia/Karachi', appUrl }) {
+  const displayTime = formatTime12Hour(time);
+  const zoneLabel = timezone === 'Asia/Karachi' ? 'Asia/Karachi · PKT' : timezone;
   const subject = 'CoreX reminder · ' + title;
   const text =
     title +
     '\nScheduled for ' +
-    time +
+    displayTime +
     ' (' +
-    timezone +
+    zoneLabel +
     ').\n\nManage reminders in CoreX: ' +
     appUrl +
     '/settings?tab=reminders';
   const html = renderEmailLayout({
-    preheader: title + ' — scheduled for ' + time + ' (' + timezone + ').',
+    preheader: title + ' — scheduled for ' + displayTime + ' (' + zoneLabel + ').',
     eyebrow: 'SCHEDULED REMINDER',
     title,
     intro:
@@ -251,8 +255,8 @@ export function reminderEmail({ name, title, type, time, timezone, appUrl }) {
       ' is your scheduled CoreX nudge to stay consistent today.',
     details: [
       { label: 'Category', value: type ? type[0].toUpperCase() + type.slice(1) : 'Reminder' },
-      { label: 'Scheduled time', value: time },
-      { label: 'Timezone', value: timezone }
+      { label: 'Scheduled time', value: displayTime },
+      { label: 'Timezone', value: zoneLabel }
     ],
     ctaLabel: 'Open reminders',
     ctaUrl: appUrl ? appUrl + '/settings?tab=reminders' : '',
@@ -266,11 +270,13 @@ export function workoutReminderEmail({
   title,
   date,
   time,
-  timezone,
+  timezone = 'Asia/Karachi',
   duration,
   category,
   appUrl
 }) {
+  const displayTime = formatTime12Hour(time);
+  const zoneLabel = timezone === 'Asia/Karachi' ? 'Asia/Karachi · PKT' : timezone;
   const subject = 'CoreX workout reminder · ' + title;
   const text =
     'Time for your scheduled workout: ' +
@@ -278,15 +284,15 @@ export function workoutReminderEmail({
     '\nScheduled for ' +
     date +
     ' at ' +
-    time +
+    displayTime +
     ' (' +
-    timezone +
+    zoneLabel +
     ').\nDuration: ' +
     (duration || 0) +
     ' min.' +
     (appUrl ? '\nOpen workouts: ' + appUrl + '/workouts' : '');
   const html = renderEmailLayout({
-    preheader: 'Time for ' + title + ' (' + date + ' at ' + time + ').',
+    preheader: 'Time for ' + title + ' (' + date + ' at ' + displayTime + ').',
     eyebrow: 'WORKOUT REMINDER',
     title,
     intro:
@@ -294,7 +300,7 @@ export function workoutReminderEmail({
       ' is time for your scheduled workout session. A short session is still a step forward.',
     details: [
       { label: 'Date', value: date },
-      { label: 'Scheduled time', value: time + ' (' + timezone + ')' },
+      { label: 'Scheduled time', value: displayTime + ' (' + zoneLabel + ')' },
       {
         label: 'Category',
         value: category ? category[0].toUpperCase() + category.slice(1) : 'Workout'

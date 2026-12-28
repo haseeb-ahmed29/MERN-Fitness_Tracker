@@ -14,6 +14,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createEmailService } from './services/email.js';
 import { createMediaService } from './services/cloudinary.js';
 import { runReminders } from './services/reminders.js';
+import { APP_TIMEZONE, formatTime12Hour, localTime } from './utils/dates.js';
 import { csrfProtection, isOriginAllowed, requireAuth } from './middleware/auth.js';
 import { errorHandler } from './middleware/error.js';
 import authRoutes from './routes/authRoutes.js';
@@ -97,8 +98,14 @@ export function createApp(config, overrides = {}) {
       return res.status(401).json({ message: 'Unauthorized.' });
     }
     try {
-      await runReminders(email, new Date(), config.clientUrl);
-      return res.json({ status: 'ok' });
+      const now = new Date();
+      const result = await runReminders(email, now, config.clientUrl);
+      return res.json({
+        status: 'ok',
+        timezone: APP_TIMEZONE,
+        time: formatTime12Hour(localTime(APP_TIMEZONE, now)),
+        ...result
+      });
     } catch (error) {
       return next(error);
     }
@@ -148,7 +155,7 @@ export function createApp(config, overrides = {}) {
   app.use('/api/diet-guide', dietRoutes());
   app.use('/api/training', trainingRoutes());
   app.use('/api/users', userRoutes(deps));
-  app.use('/api', personalRecords());
+  app.use('/api', personalRecords(deps));
   app.use('/api', toolsRoutes(deps));
   app.use('/api', (req, res) => res.status(404).json({ message: 'API endpoint not found.' }));
   const dist = fileURLToPath(new URL('../../frontend/dist/', import.meta.url));

@@ -1,21 +1,27 @@
 import Reminder from '../models/Reminder.js';
 import Workout from '../models/Workout.js';
 import User from '../models/User.js';
-import { localDate, localTime, safeTimezone, zonedDateTimeToUtc } from '../utils/dates.js';
+import {
+  APP_TIMEZONE,
+  formatTime12Hour,
+  localDate,
+  localTime,
+  zonedDateTimeToUtc
+} from '../utils/dates.js';
 import { notify } from './notifications.js';
 import { reminderEmail, workoutReminderEmail } from './emailTemplates.js';
 
 const MAX_WORKOUT_CATCHUP_MS = 24 * 60 * 60 * 1000;
 
 async function sendNotificationEmail({ email, user, subject, content, context }) {
-  if (!email.enabled) return { sent: false, error: 'SMTP is not configured.' };
-  if (!user.email) return { sent: false, error: 'User has no email address.' };
+  if (!email?.enabled) return { sent: false, retryable: true, error: 'SMTP is not configured.' };
+  if (!user.email) return { sent: false, retryable: false, error: 'User has no email address.' };
   if (user.settings?.notifications?.email === false) {
-    return { sent: false, error: 'User disabled email notifications.' };
+    return { sent: false, retryable: false, error: 'User disabled email notifications.' };
   }
   try {
     await email.send(user.email, subject, content);
-    return { sent: true, error: '' };
+    return { sent: true, retryable: false, error: '' };
   } catch (error) {
     const message = error?.message || 'Email delivery failed';
     console.error(
@@ -29,17 +35,18 @@ async function sendNotificationEmail({ email, user, subject, content, context })
         message
       })
     );
-    return { sent: false, error: message };
+    return { sent: false, retryable: true, error: message };
   }
 }
 
 async function processRecurringReminders(email, now, appUrl) {
+  let processed = 0;
   const cursor = Reminder.find({ enabled: true }).cursor();
   for await (const reminder of cursor) {
     try {
       const user = await User.findById(reminder.userId);
       if (!user || user.accessStatus !== 'active') continue;
-      const timezone = safeTimezone(user.settings?.timezone);
+      const timezone = APP_TIMEZONE;
       const date = localDate(timezone, now);
       const day = new Date(date + 'T12:00:00Z').getUTCDay();
       const time = localTime(timezone, now);
@@ -59,11 +66,13 @@ async function processRecurringReminders(email, now, appUrl) {
         }
       );
       if (!claimed) continue;
+      processed++;
+      const displayTime = formatTime12Hour(reminder.time);
       await notify(
         user,
         'reminder',
         reminder.title,
-        'Scheduled for ' + reminder.time + ' · ' + timezone,
+        'Scheduled for ' + displayTime + ' · Asia/Karachi (PKT)',
         '/settings?tab=reminders',
         'reminder:' + reminder._id + ':' + date
       );
@@ -91,7 +100,12 @@ async function processRecurringReminders(email, now, appUrl) {
         } else {
           await Reminder.updateOne(
             { _id: reminder._id },
-            { $set: { lastEmailError: result.error } }
+            {
+              $set: {
+                lastEmailError: result.error,
+                ...(result.retryable ? {} : { emailRetryAt: null })
+              }
+            }
           );
         }
       }
@@ -107,9 +121,85 @@ async function processRecurringReminders(email, now, appUrl) {
       );
     }
   }
+  return processed;
+}
+
+export async function processWorkoutReminder(workout, email, now = new Date(), appUrl = 'http://localhost:5173') {
+  if (!workout || workout.kind !== 'session' || !workout.reminderEnabled || workout.reminderSentAt) {
+    return false;
+  }
+  if (!workout.date || !workout.scheduledTime) return false;
+  const user = await User.findById(workout.userId);
+  if (!user || user.accessStatus !== 'active') return false;
+  const timezone = APP_TIMEZONE;
+  const scheduledAt = zonedDateTimeToUtc(workout.date, workout.scheduledTime, timezone);
+  const elapsedMs = now.getTime() - scheduledAt.getTime();
+  if (elapsedMs < 0 || elapsedMs > MAX_WORKOUT_CATCHUP_MS) return false;
+  const shouldEmail = workout.reminderEmail !== false;
+  const claimed = await Workout.findOneAndUpdate(
+    {
+      _id: workout._id,
+      reminderEnabled: true,
+      reminderSentAt: null
+    },
+    {
+      $set: {
+        reminderSentAt: now,
+        emailAttempts: 0,
+        emailRetryAt: shouldEmail ? new Date(now.getTime() + 120000) : null
+      }
+    }
+  );
+  if (!claimed) return false;
+  const displayTime = formatTime12Hour(workout.scheduledTime);
+  await notify(
+    user,
+    'reminder',
+    'Scheduled workout · ' + workout.title,
+    'Scheduled for ' + workout.date + ' at ' + displayTime + ' · Asia/Karachi (PKT)',
+    '/workouts',
+    'workout-reminder:' + workout._id + ':' + workout.date + ':' + workout.scheduledTime
+  );
+  if (shouldEmail) {
+    const mail = workoutReminderEmail({
+      name: user.name,
+      title: workout.title,
+      date: workout.date,
+      time: workout.scheduledTime,
+      timezone,
+      duration: workout.duration,
+      category: workout.category,
+      appUrl
+    });
+    const result = await sendNotificationEmail({
+      email,
+      user,
+      subject: mail.subject,
+      content: mail,
+      context: 'workout-reminder:' + workout._id
+    });
+    if (result.sent) {
+      await Workout.updateOne(
+        { _id: workout._id },
+        { $set: { reminderEmailError: '', emailRetryAt: null } }
+      );
+    } else {
+      await Workout.updateOne(
+        { _id: workout._id },
+        {
+          $set: {
+            reminderEmailError: result.error,
+            ...(result.retryable ? {} : { emailRetryAt: null })
+          }
+        }
+      );
+    }
+  }
+  return true;
 }
 
 async function processScheduledWorkouts(email, now, appUrl) {
+  let processed = 0;
   const cursor = Workout.find({
     kind: 'session',
     reminderEnabled: true,
@@ -117,66 +207,7 @@ async function processScheduledWorkouts(email, now, appUrl) {
   }).cursor();
   for await (const workout of cursor) {
     try {
-      if (!workout.date || !workout.scheduledTime) continue;
-      const user = await User.findById(workout.userId);
-      if (!user || user.accessStatus !== 'active') continue;
-      const timezone = safeTimezone(user.settings?.timezone);
-      const scheduledAt = zonedDateTimeToUtc(workout.date, workout.scheduledTime, timezone);
-      const elapsedMs = now.getTime() - scheduledAt.getTime();
-      if (elapsedMs < 0 || elapsedMs > MAX_WORKOUT_CATCHUP_MS) continue;
-      const claimed = await Workout.findOneAndUpdate(
-        {
-          _id: workout._id,
-          reminderEnabled: true,
-          reminderSentAt: null
-        },
-        {
-          $set: {
-            reminderSentAt: now,
-            emailAttempts: 0,
-            emailRetryAt: workout.reminderEmail !== false ? new Date(now.getTime() + 120000) : null
-          }
-        }
-      );
-      if (!claimed) continue;
-      await notify(
-        user,
-        'reminder',
-        'Scheduled workout · ' + workout.title,
-        'Scheduled for ' + workout.date + ' at ' + workout.scheduledTime + ' · ' + timezone,
-        '/workouts',
-        'workout-reminder:' + workout._id + ':' + workout.date + ':' + workout.scheduledTime
-      );
-      if (workout.reminderEmail !== false) {
-        const mail = workoutReminderEmail({
-          name: user.name,
-          title: workout.title,
-          date: workout.date,
-          time: workout.scheduledTime,
-          timezone,
-          duration: workout.duration,
-          category: workout.category,
-          appUrl
-        });
-        const result = await sendNotificationEmail({
-          email,
-          user,
-          subject: mail.subject,
-          content: mail,
-          context: 'workout-reminder:' + workout._id
-        });
-        if (!result.sent) {
-          await Workout.updateOne(
-            { _id: workout._id },
-            { $set: { reminderEmailError: result.error } }
-          );
-        } else if (result.sent) {
-          await Workout.updateOne(
-            { _id: workout._id },
-            { $set: { reminderEmailError: '', emailRetryAt: null } }
-          );
-        }
-      }
+      if (await processWorkoutReminder(workout, email, now, appUrl)) processed++;
     } catch (error) {
       console.error(
         JSON.stringify({
@@ -189,13 +220,16 @@ async function processScheduledWorkouts(email, now, appUrl) {
       );
     }
   }
+  return processed;
 }
 
 async function retryEmails(Model, email, now, appUrl) {
   const workout = Model === Workout;
   const due = {
     emailRetryAt: { $ne: null, $lte: now },
-    ...(workout ? { reminderEnabled: true, reminderEmail: true } : { enabled: true, email: true })
+    ...(workout
+      ? { reminderEnabled: true, reminderEmail: { $ne: false } }
+      : { enabled: true, email: true })
   };
   for await (const record of Model.find(due).cursor()) {
     const lease = new Date(now.getTime() + 120000);
@@ -206,7 +240,7 @@ async function retryEmails(Model, email, now, appUrl) {
     if (!claimed) continue;
     const user = await User.findById(record.userId);
     const filter = { _id: record._id, emailRetryAt: lease };
-    const zone = safeTimezone(user?.settings?.timezone);
+    const zone = APP_TIMEZONE;
     const expired = workout
       ? now - new Date(record.reminderSentAt) > MAX_WORKOUT_CATCHUP_MS
       : record.lastSentDate !== localDate(zone, now);
@@ -236,7 +270,9 @@ async function retryEmails(Model, email, now, appUrl) {
       $set: {
         emailAttempts: attempts,
         emailRetryAt:
-          result.sent || attempts >= 5 ? null : new Date(now.getTime() + 60000 * 2 ** attempts),
+          result.sent || !result.retryable || attempts >= 5
+            ? null
+            : new Date(now.getTime() + 60000 * 2 ** attempts),
         [workout ? 'reminderEmailError' : 'lastEmailError']: result.error,
         ...(!workout && result.sent ? { lastEmailAt: now } : {})
       }
@@ -245,7 +281,7 @@ async function retryEmails(Model, email, now, appUrl) {
 }
 
 export async function runReminders(email, now = new Date(), appUrl = 'http://localhost:5173') {
-  await Promise.all([
+  const [recurringProcessed, workoutsProcessed] = await Promise.all([
     processRecurringReminders(email, now, appUrl),
     processScheduledWorkouts(email, now, appUrl)
   ]);
@@ -253,6 +289,7 @@ export async function runReminders(email, now = new Date(), appUrl = 'http://loc
     retryEmails(Reminder, email, now, appUrl),
     retryEmails(Workout, email, now, appUrl)
   ]);
+  return { recurringProcessed, workoutsProcessed };
 }
 
 export function startReminderWorker(email, appUrl = 'http://localhost:5173') {
